@@ -133,9 +133,15 @@ func execute(baseCtx context.Context, c *cli.Command) error { //nolint:funlen,go
 		return parsedConfig.ValidateAccount(account.ID(), account.Aliases(), c.Bool("no-alias-check"))
 	})
 
-	// Register our custom prompt handler that shows the account information
-	p := &nuke.Prompt{Parameters: params, Account: account, Logger: logger}
-	n.RegisterPrompt(p.Prompt)
+	// Register our custom prompt handler only for destructive runs.
+	// Resource Manager runs aws-nuke from a non-interactive worker for dry-run
+	// discovery only; prompting before scan prevents dry-run reports from being
+	// generated. Actual removals still require --no-dry-run and keep the
+	// original confirmation prompt.
+	if params.NoDryRun {
+		p := &nuke.Prompt{Parameters: params, Account: account, Logger: logger}
+		n.RegisterPrompt(p.Prompt)
+	}
 
 	// Get any specific account level configuration
 	accountConfig := parsedConfig.Accounts[account.ID()]
